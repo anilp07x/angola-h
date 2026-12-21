@@ -1,4 +1,4 @@
-/* gcc -std=c99 exemplo.c -o exemplo && ./exemplo */
+/* gcc -std=c99 -I. exemplos/exemplo.c -o exemplo && ./exemplo */
 #include "angola.h"
 
 #include <stdio.h>

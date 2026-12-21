@@ -1,4 +1,4 @@
-/* gcc -std=c99 -Wall -Wextra testes.c -o testes && ./testes */
+/* gcc -std=c99 -Wall -Wextra -I. testes/testes.c -o testar && ./testar */
 #include "angola.h"
 
 #include <stdio.h>
