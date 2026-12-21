@@ -19,7 +19,7 @@ IBAN AO06 · Telefones +244 · Kwanzas · Valores por extenso · 21 províncias
 
 ## ✨ Porquê usar
 
-| | |
+| Vantagem | O que significa |
 |---|---|
 | 📄 **Um só ficheiro** | Copie `angola.h` para o projecto. Não há nada para compilar à parte. |
 | 🪶 **Leve** | Só a biblioteca padrão do C. Sem `malloc`, sem variáveis globais mutáveis. |
