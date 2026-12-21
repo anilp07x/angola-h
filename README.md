@@ -4,6 +4,7 @@
 
 **Biblioteca C num único ficheiro para facturas e pagamentos em Angola.**
 
+[![testes](https://github.com/anilp07x/angola-h/actions/workflows/testes.yml/badge.svg)](https://github.com/anilp07x/angola-h/actions/workflows/testes.yml)
 ![C99](https://img.shields.io/badge/C-99-00599C?logo=c&logoColor=white)
 ![Header only](https://img.shields.io/badge/header--only-1%20ficheiro-2ea44f)
 ![Sem dependências](https://img.shields.io/badge/depend%C3%AAncias-0-2ea44f)
@@ -29,9 +30,9 @@
 |---|---|
 | IBAN | Valida e formata IBAN angolano (AO06) |
 | Telefone | Valida, classifica e formata números +244 |
-| Kwanzas | Formata valores monetários |
+| Kwanzas | Formata e lê valores monetários |
 | Extenso | Escreve números e valores por extenso |
-| Províncias | Lista as 21 províncias |
+| Províncias | Lista e procura as 21 províncias |
 
 **Princípios:**
 
@@ -48,7 +49,7 @@ Copie o `angola.h` para o seu projecto, ou descarregue-o:
 curl -O https://raw.githubusercontent.com/anilp07x/angola-h/main/angola.h
 ```
 
-Requer um compilador C99.
+Requer um compilador C99; também compila como C++17. A macro `AO_VERSAO` indica a versão, e as versões publicadas estão em [Releases](https://github.com/anilp07x/angola-h/releases).
 
 ## Utilização rápida
 
@@ -112,6 +113,7 @@ ao_telefone_formatar("923456789", numero, sizeof numero);      /* "+244 923 456 
 | Função | Descrição |
 |---|---|
 | `ao_kwanzas_formatar(centimos, buf, tam)` | Formata o valor, por exemplo `1.234,56 Kz`. |
+| `ao_kwanzas_ler(texto, &centimos)` | Lê `1.500,50 Kz`, `1500,5` ou `1 500,50`. |
 | `ao_kwanzas_extenso(centimos, buf, tam)` | Escreve o valor por extenso. |
 | `ao_numero_extenso(valor, buf, tam)` | Escreve um inteiro abaixo de 10¹⁸. |
 
@@ -119,6 +121,9 @@ ao_telefone_formatar("923456789", numero, sizeof numero);      /* "+244 923 456 
 char valor[AO_TAM_KWANZAS];
 
 ao_kwanzas_formatar(123456789, valor, sizeof valor);           /* "1.234.567,89 Kz" */
+
+int64_t centimos;
+ao_kwanzas_ler("1.500,50 Kz", &centimos);                         /* 150050 */
 ```
 
 | Cêntimos | Por extenso |
@@ -133,11 +138,14 @@ ao_kwanzas_formatar(123456789, valor, sizeof valor);           /* "1.234.567,89 
 | Função | Descrição |
 |---|---|
 | `ao_provincia(indice)` | Nome da província (índice de 0 a 20), ou `NULL`. |
+| `ao_provincia_procurar(nome)` | Nome oficial, ignorando maiúsculas e acentos, ou `NULL`. |
 
 ```c
 for (size_t i = 0; i < AO_TOTAL_PROVINCIAS; i++) {
     puts(ao_provincia(i));
 }
+
+ao_provincia_procurar("uige");                                 /* "Uíge" */
 ```
 
 <details>
@@ -151,6 +159,7 @@ Bengo, Benguela, Bié, Cabinda, Cuando, Cuanza Norte, Cuanza Sul, Cubango, Cunen
 
 ```text
 angola-h/
+├── .github/          testes automáticos no GitHub Actions
 ├── angola.h          biblioteca (o único ficheiro necessário)
 ├── exemplos/
 │   └── exemplo.c     programa de demonstração

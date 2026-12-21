@@ -1,0 +1,45 @@
+name: testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unix:
+    name: ${{ matrix.nome }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nome: GCC (C99)
+            compilar: gcc -std=c99
+          - nome: Clang (C99)
+            compilar: clang -std=c99
+          - nome: G++ (C++17)
+            compilar: g++ -std=c++17 -x c++
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar
+        run: |
+          ${{ matrix.compilar }} -Wall -Wextra -Wpedantic -Werror -I. testes/testes.c -o testar
+          ${{ matrix.compilar }} -Wall -Wextra -Wpedantic -Werror -I. exemplos/exemplo.c -o exemplo
+      - name: Testar
+        run: ./testar
+
+  msvc:
+    name: MSVC
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar e testar
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /utf-8 /W4 /WX /I. testes\testes.c /Fe:testar.exe || exit /b 1
+          cl /nologo /utf-8 /W4 /WX /I. exemplos\exemplo.c /Fe:exemplo.exe || exit /b 1
+          testar.exe

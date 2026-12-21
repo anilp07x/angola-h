@@ -140,8 +140,70 @@ static void testar_provincias(void)
     verificar_texto(ao_provincia(20), "Zaire", __LINE__);
 }
 
+static void testar_leitura(const char *entrada, int64_t esperado, int linha)
+{
+    int64_t centimos = 0;
+    verificar(ao_kwanzas_ler(entrada, &centimos) && centimos == esperado, entrada, linha);
+}
+
+static void testar_leitura_kwanzas(void)
+{
+    static const char *const invalidos[] = {
+        "", " ", "Kz", "-", "abc", "1.5", "1,", ",50", "1,234", "1.00",
+        "1234.567", "1.234 567", "1..000", "12 34", "1,00 USD", "1 Kz 2",
+        "92.233.720.368.547.758,08", "99999999999999999999"
+    };
+    int64_t centimos = 7;
+
+    testar_leitura("1.500,50 Kz", 150050, __LINE__);
+    testar_leitura("1500,5", 150050, __LINE__);
+    testar_leitura("  1 500,50 kz ", 150050, __LINE__);
+    testar_leitura("0", 0, __LINE__);
+    testar_leitura("0,05", 5, __LINE__);
+    testar_leitura("-1.234.567,89 Kz", -123456789, __LINE__);
+    testar_leitura("92.233.720.368.547.758,07", INT64_MAX, __LINE__);
+    testar_leitura("-92.233.720.368.547.758,08 Kz", INT64_MIN, __LINE__);
+
+    for (size_t i = 0; i < sizeof invalidos / sizeof invalidos[0]; i++) {
+        verificar(!ao_kwanzas_ler(invalidos[i], &centimos), invalidos[i], __LINE__);
+    }
+    VERIFICAR(centimos == 7);
+    VERIFICAR(!ao_kwanzas_ler(NULL, &centimos));
+    VERIFICAR(!ao_kwanzas_ler("1", NULL));
+}
+
+static void testar_procura(const char *entrada, const char *esperado, int linha)
+{
+    const char *nome = ao_provincia_procurar(entrada);
+    verificar(nome != NULL, entrada, linha);
+    if (nome != NULL) {
+        verificar_texto(nome, esperado, linha);
+    }
+}
+
+static void testar_procura_provincias(void)
+{
+    for (size_t i = 0; i < AO_TOTAL_PROVINCIAS; i++) {
+        testar_procura(ao_provincia(i), ao_provincia(i), __LINE__);
+    }
+    testar_procura("uige", "Uíge", __LINE__);
+    testar_procura("  HUÍLA ", "Huíla", __LINE__);
+    testar_procura("bie", "Bié", __LINE__);
+    testar_procura("Ícolo e Bengo", "Icolo e Bengo", __LINE__);
+    testar_procura("moxico leste", "Moxico Leste", __LINE__);
+
+    VERIFICAR(ao_provincia_procurar("Cuando Cubango") == NULL);
+    VERIFICAR(ao_provincia_procurar("Luand") == NULL);
+    VERIFICAR(ao_provincia_procurar("Luandaa") == NULL);
+    VERIFICAR(ao_provincia_procurar("\xC3") == NULL);
+    VERIFICAR(ao_provincia_procurar("") == NULL);
+    VERIFICAR(ao_provincia_procurar(NULL) == NULL);
+}
+
 int main(void)
 {
+    testar_leitura_kwanzas();
+    testar_procura_provincias();
     testar_iban();
     testar_telefone();
     testar_kwanzas();

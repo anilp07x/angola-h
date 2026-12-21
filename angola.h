@@ -3,9 +3,9 @@
  *
  *   - validar e formatar IBAN angolano (AO06)
  *   - validar e formatar números de telefone (+244)
- *   - formatar valores em kwanzas
+ *   - formatar e ler valores em kwanzas
  *   - escrever valores por extenso
- *   - listar as 21 províncias (Lei n.º 14/24)
+ *   - listar e procurar as 21 províncias (Lei n.º 14/24)
  *
  * Como usar: copie este ficheiro para o projecto e faça #include "angola.h".
  * Requer C99. O ficheiro e os textos devolvidos estão em UTF-8
@@ -28,6 +28,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+
+#define AO_VERSAO "1.0.0"
 
 /* Tamanhos de buffer suficientes, incluindo o terminador. */
 #define AO_TAM_IBAN     32
@@ -363,6 +365,131 @@ static inline bool ao_kwanzas_formatar(int64_t centimos, char *buffer, size_t ca
     return ao_int_concluir(&texto);
 }
 
+static inline const char *ao_int_saltar_espacos(const char *texto)
+{
+    while (*texto == ' ') {
+        texto++;
+    }
+    return texto;
+}
+
+/* Acrescenta um dígito sem ultrapassar o limite. */
+static inline bool ao_int_acumular(uint64_t *total, char digito, uint64_t limite)
+{
+    uint64_t valor = (uint64_t)(digito - '0');
+    if (*total > (limite - valor) / 10) {
+        return false;
+    }
+    *total = *total * 10 + valor;
+    return true;
+}
+
+static inline bool ao_int_tres_digitos(const char *texto)
+{
+    return ao_int_e_digito(texto[0]) && ao_int_e_digito(texto[1])
+        && ao_int_e_digito(texto[2]) && !ao_int_e_digito(texto[3]);
+}
+
+/*
+ * Lê os kwanzas inteiros. Os milhares podem vir separados por '.' ou por
+ * espaço, sempre o mesmo e em grupos de três.
+ */
+static inline bool ao_int_ler_inteiros(const char **cursor, uint64_t *total,
+                                       uint64_t limite)
+{
+    const char *p = *cursor;
+    size_t digitos = 0;
+    char separador = '\0';
+
+    while (ao_int_e_digito(*p)) {
+        if (!ao_int_acumular(total, *p++, limite)) {
+            return false;
+        }
+        digitos++;
+    }
+    if (digitos == 0) {
+        return false;
+    }
+    while ((*p == '.' || *p == ' ') && ao_int_tres_digitos(p + 1)) {
+        if (digitos > 3 || (separador != '\0' && *p != separador)) {
+            return false;
+        }
+        separador = *p++;
+        for (int i = 0; i < 3; i++) {
+            if (!ao_int_acumular(total, *p++, limite)) {
+                return false;
+            }
+        }
+        digitos = 3;
+    }
+    *cursor = p;
+    return true;
+}
+
+/* Lê os cêntimos opcionais (",5" ou ",50") e junta-os ao total. */
+static inline bool ao_int_ler_fraccao(const char **cursor, uint64_t *total,
+                                      uint64_t limite)
+{
+    const char *p = *cursor;
+    char dezenas = '0';
+    char unidades = '0';
+
+    if (*p == ',') {
+        p++;
+        if (!ao_int_e_digito(*p)) {
+            return false;
+        }
+        dezenas = *p++;
+        if (ao_int_e_digito(*p)) {
+            unidades = *p++;
+        }
+    }
+    *cursor = p;
+    return ao_int_acumular(total, dezenas, limite)
+        && ao_int_acumular(total, unidades, limite);
+}
+
+/* Depois do número só se aceitam espaços e o símbolo "Kz". */
+static inline bool ao_int_so_resta_simbolo(const char *p)
+{
+    p = ao_int_saltar_espacos(p);
+    if (ao_int_maiuscula(p[0]) == 'K' && ao_int_maiuscula(p[1]) == 'Z') {
+        p = ao_int_saltar_espacos(p + 2);
+    }
+    return *p == '\0';
+}
+
+/*
+ * Operação inversa de ao_kwanzas_formatar: "1.500,50 Kz" -> 150050.
+ * Também aceita "1500,50" e "1 500,5". Em caso de erro devolve false e não
+ * altera *centimos.
+ */
+static inline bool ao_kwanzas_ler(const char *entrada, int64_t *centimos)
+{
+    if (entrada == NULL || centimos == NULL) {
+        return false;
+    }
+    const char *p = ao_int_saltar_espacos(entrada);
+    bool negativo = *p == '-';
+    if (negativo) {
+        p++;
+    }
+    uint64_t limite = (uint64_t)INT64_MAX + (negativo ? 1u : 0u);
+    uint64_t total = 0;
+
+    if (!ao_int_ler_inteiros(&p, &total, limite)
+        || !ao_int_ler_fraccao(&p, &total, limite)
+        || !ao_int_so_resta_simbolo(p)) {
+        return false;
+    }
+    if (negativo && total > 0) {
+        *centimos = -(int64_t)(total - 1) - 1; /* seguro para INT64_MIN */
+    } else {
+        *centimos = (int64_t)total;
+    }
+    return true;
+}
+
 /* -------------------------------------------------------------- extenso --- */
 
 #define AO_INT_PERIODO         1000000u              /* escala longa: 10^6 */
@@ -527,6 +654,64 @@ static inline const char *ao_provincia(size_t indice)
         "Moxico Leste", "Namibe", "Uíge", "Zaire"
     };
     return indice < AO_TOTAL_PROVINCIAS ? provincias[indice] : NULL;
+}
+
+/* Letra base de um acento português em UTF-8 (byte que segue 0xC3), ou 0. */
+static inline char ao_int_sem_acento(unsigned char segundo)
+{
+    /* Maiúsculas (0x80-0x9F) e minúsculas (0xA0-0xBF) diferem em 0x20. */
+    switch (segundo | 0x20u) {
+    case 0xA0: case 0xA1: case 0xA2: case 0xA3: return 'a';
+    case 0xA7:                                  return 'c';
+    case 0xA9: case 0xAA:                       return 'e';
+    case 0xAD:                                  return 'i';
+    case 0xB3: case 0xB4: case 0xB5:            return 'o';
+    case 0xBA:                                  return 'u';
+    default:                                    return 0;
+    }
+}
+
+/* Consome uma letra, devolvendo-a em minúscula e sem acento. */
+static inline char ao_int_letra_simples(const char **cursor)
+{
+    const unsigned char *p = (const unsigned char *)*cursor;
+
+    if (p[0] == 0xC3 && p[1] != '\0') {
+        char base = ao_int_sem_acento(p[1]);
+        if (base != 0) {
+            *cursor += 2;
+            return base;
+        }
+    }
+    char c = *(*cursor)++;
+    return (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
+}
+
+/* Compara ignorando maiúsculas, acentos e espaços nas pontas. */
+static inline bool ao_int_mesmo_nome(const char *entrada, const char *nome)
+{
+    entrada = ao_int_saltar_espacos(entrada);
+    while (*nome != '\0') {
+        if (*entrada == '\0'
+            || ao_int_letra_simples(&entrada) != ao_int_letra_simples(&nome)) {
+            return false;
+        }
+    }
+    return *ao_int_saltar_espacos(entrada) == '\0';
+}
+
+/* " uige " -> "Uíge". Devolve o nome oficial, ou NULL se não existir. */
+static inline const char *ao_provincia_procurar(const char *nome)
+{
+    if (nome == NULL) {
+        return NULL;
+    }
+    for (size_t i = 0; i < AO_TOTAL_PROVINCIAS; i++) {
+        if (ao_int_mesmo_nome(nome, ao_provincia(i))) {
+            return ao_provincia(i);
+        }
+    }
+    return NULL;
 }
 
 #endif /* ANGOLA_H */
