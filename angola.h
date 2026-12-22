@@ -392,7 +392,8 @@ static inline bool ao_int_tres_digitos(const char *texto)
 
 /*
  * Lê os kwanzas inteiros. Os milhares podem vir separados por '.' ou por
- * espaço, sempre o mesmo e em grupos de três.
+ * espaço, sempre o mesmo e em grupos de três. Um número começado por zero não
+ * tem milhares: "0.500" é recusado em vez de ser lido como quinhentos.
  */
 static inline bool ao_int_ler_inteiros(const char **cursor, uint64_t *total,
                                        uint64_t limite)
@@ -400,6 +401,7 @@ static inline bool ao_int_ler_inteiros(const char **cursor, uint64_t *total,
     const char *p = *cursor;
     size_t digitos = 0;
     char separador = '\0';
+    bool comeca_por_zero = *p == '0';
 
     while (ao_int_e_digito(*p)) {
         if (!ao_int_acumular(total, *p++, limite)) {
@@ -411,7 +413,7 @@ static inline bool ao_int_ler_inteiros(const char **cursor, uint64_t *total,
         return false;
     }
     while ((*p == '.' || *p == ' ') && ao_int_tres_digitos(p + 1)) {
-        if (digitos > 3 || (separador != '\0' && *p != separador)) {
+        if (comeca_por_zero || digitos > 3 || (separador != '\0' && *p != separador)) {
             return false;
         }
         separador = *p++;
