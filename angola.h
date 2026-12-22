@@ -29,7 +29,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AO_VERSAO "1.0.0"
+#define AO_VERSAO "1.0.1"
 
 /* Tamanhos de buffer suficientes, incluindo o terminador. */
 #define AO_TAM_IBAN     32
